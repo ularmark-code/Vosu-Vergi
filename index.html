@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Käsmu–Vergi rattatee trassid</title>
+<meta name="description" content="Interaktiivne kaart rattatee trassivariantidest Võsust Vergini Lahemaa rahvuspargis, olemasoleva Käsmu–Võsu rattatee jätkuna. Igal variandil on teelõigud värvitud selle järgi, kas tee on olemas, vajab korrastamist või tuleb ehitada uus. Kaardil on ka kaitsevööndid ja puuduvate ühenduslülide kohad. Taustaks saab valida ajaloolisi topokaarte ja LiDAR-reljeefi, et leida vanu teid. Meenutab maamõõtja trassiplaani.">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#bfe3ee,#0d1c24);--land:light-dark(#fbfbf2,#16262d);--ink:light-dark(#13242e,#e6eef0);--mut:light-dark(#4c5d66,#9fb2b9);--line:light-dark(#d9ddd2,#2c3e45);--bg:light-dark(#fbfbf2,#0f1c22);--acc:#d6127e;--brown:#a8551b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:22px 20px 14px;max-width:1240px;margin:auto}
+header h1{font-size:clamp(28px,4.5vw,46px)}
+header p{margin:8px 0 0;max-width:70ch;color:var(--mut)}
+header b{color:var(--ink)}
+</style>
+<header>
+<h1>Käsmu–Vergi rattatee: riigitee äärne trass on ainus, mis ei läbi sihtkaitsevööndit</h1>
+<p>Käsmu–Võsu rattatee on juba olemas. Puudu on Võsu–Vergi lõik, umbes <b>11–13 km</b>. Leidsin olemasolevast teedevõrgust kolm trassivarianti: metsateed, riigitee äär ja nende kombinatsioon. Värv näitab, kui palju igal lõigul tööd on. Taustaks saab valida ajaloolise kaardi või LiDAR-reljeefi, et otsida vanu teid, mida saaks kasutada.</p>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#map{height:min(78vh,760px);background:var(--sea)}
+aside{padding:16px 18px;border-left:1px solid var(--line);overflow:auto;max-height:min(78vh,760px)}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{border-left:0;max-height:none}#map{height:62vh}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{font:600 14px Overpass,sans-serif;min-height:44px;padding:8px 12px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer;flex:1 1 30%}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tabs button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.big{font-size:42px;font-weight:800;line-height:1}
+.big small{font-size:16px;font-weight:600;color:var(--mut)}
+.bar{display:flex;height:16px;border-radius:4px;overflow:hidden;margin:10px 0 6px}
+.rows{list-style:none;padding:0;margin:0 0 12px;font-size:14px}
+.rows li{display:flex;gap:8px;align-items:center;padding:3px 0}
+.rows li span:last-child{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+.note{font-size:14px;padding:10px 12px;border-radius:8px;margin:8px 0}
+.warn{background:light-dark(#fde3e1,#3a1714);border-left:4px solid #c0392b}
+.ok{background:light-dark(#e2f4e8,#12301f);border-left:4px solid #1a9a50}
+h2{font-size:18px;margin:16px 0 6px}
+.gl{list-style:none;padding:0;margin:0;font-size:14px}
+.gl li button{all:unset;cursor:pointer;display:flex;gap:8px;width:100%;padding:6px 0;border-bottom:1px solid var(--line)}
+.gl li button:focus-visible{outline:2px solid var(--acc)}
+.gl b{min-width:54px;font-variant-numeric:tabular-nums}
+.lbl{background:none;border:0;box-shadow:none;font:800 12px Overpass,sans-serif;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
+.lbl::before{display:none}
+.leaflet-container{font-family:Overpass,sans-serif}
+.sel{width:100%;font:600 16px Overpass,sans-serif;min-height:44px;padding:6px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px}
+.sel:focus-visible{outline:3px solid var(--acc)}
+.lnk{font:600 14px Overpass,sans-serif;min-height:36px;margin-top:8px;padding:4px 12px;border:1.5px solid #7a4a1d;border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+.old{background:light-dark(#f3ece2,#2a2118);border-left:4px solid #7a4a1d}
+</style>
+<div class="wrap">
+<div id="map" role="img" aria-label="Kaart Käsmust Vergini"></div>
+<aside>
+<div class="tabs" role="group" aria-label="Trassivariant">
+<button id="tA" data-r="A">A · Metsateed</button>
+<button id="tB" data-r="B">B · Riigitee äär</button>
+<button id="tC" data-r="C">C · Segatrass</button>
+</div>
+<div id="sum"></div>
+<h2>Ajalooline taust</h2>
+<label for="hsel" style="font-size:14px;color:var(--mut)">Vali kaart, mille peal trasse näha</label>
+<select id="hsel" class="sel">
+<option value="">Praegune teedevõrk</option>
+<option value="ew25" selected>Eesti topokaart 1:25 000 (1923–1935)</option>
+<option value="kk">Katastrikaart (1930–1944)</option>
+<option value="yhe">Üheverstane kaart (1894–1922)</option>
+<option value="nl">NL topokaart 1:25 000</option>
+<option value="rel">LiDAR reljeef (2020–2023)</option>
+<option value="of">Ortofoto 2024 (Lahe–Natturi)</option>
+</select>
+<label for="hop" style="font-size:14px;color:var(--mut);display:flex;gap:10px;align-items:center;margin-top:6px">Läbipaistvus <input id="hop" type="range" min="0.2" max="1" step="0.05" value="0.85" style="flex:1;min-height:44px"></label>
+<div class="note old" id="oldnote"></div>
+<h2>Legend</h2>
+<ul class="rows" id="leg"></ul>
+<h2>Puuduvad lülid</h2>
+<p style="font-size:14px;margin:0 0 6px;color:var(--mut)">Kohad, kus lühike uus teelõik ühendaks kaks olemasolevat teed ja hoiaks ära vähemalt 800 m pikkuse ringi. Ükski variant neid ei vaja, aga need lühendaksid teekonda või looksid ühenduse küladega. Klõpsa, et kaardil näha.</p>
+<ul class="gl" id="gaps"></ul>
+</aside>
+</div>
+
+<style>
+.foot{max-width:1240px;margin:auto;padding:18px 20px 40px;font-size:14px;color:var(--mut)}
+.foot h2{color:var(--ink)}
+.foot ul{padding-left:18px;margin:6px 0}
+.sig{margin:28px 0 0;font-size:13px;color:var(--mut);text-align:right}
+</style>
+<section class="foot">
+<h2>Mida see kaart näitab ja mida mitte</h2>
+<ul>
+<li>Teed, metsateed ja rajad pärinevad OpenStreetMapist (seis 19.12.2026), kaitsevööndid Keskkonnaregistrist (EELIS). Ükski variant ei vaja uusi teelõike: olemasolevad teed moodustavad Võsust Vergini katkematu ahela.</li>
+<li>„Uus kergliiklustee riigitee ääres“ tähendab lõike, kus rattur peaks praegu sõitma riigiteel nr 17181 (Võsu–Vergi–Söeaugu). Sinna oleks vaja eraldi teed, millele on vaja Transpordiameti kasutusõigust. Külade sees võib piisata kiirusepiirangust ja jagatud liiklusest.</li>
+<li>Ajaloolised kaardid ja reljeefvarjutus on Maa- ja Ruumiameti ajalooliste kaartide teenusest. Lahe–Natturi vana tee joon on 1923.–35. a topokaardilt automaatselt jälgitud, seega on selle täpsus ±30–50 m.</li>
+<li>Metsateede seisukord (grade 1–5) põhineb OSM-i märgetel, mis võivad olla vananenud. Kõik lõigud tuleb enne kohapeal üle vaadata.</li>
+<li>Kogu ala on Lahemaa rahvuspargis. Ka piiranguvööndis on ehitamiseks vaja Keskkonnaameti nõusolekut. Looduslikus sihtkaitsevööndis on uue tee rajamine üldjuhul keelatud.</li>
+</ul>
+<p class="sig">Plaan A</p>
+</section>
+
+<script src="leaflet.js"></script>
+<script>
+{
+const CAT={olemas:['#1a9a50','Olemasolev rattatee'],vaikne:['#3a7bd5','Vaikne külatee, jagatud liiklus'],metsatee_hea:['#e0a100','Hea kruusatee, vajab korrastamist'],rada:['#e8692a','Pinnastee või rada, vajab ümberehitust'],riigitee:['#d6127e','Uus kergliiklustee riigitee ääres'],uus:['#13242e','Uus lüli']};
+
+const DESC={
+A:['warn','Läbib 3,5 km ulatuses Kõrve <b>looduslikku sihtkaitsevööndit</b> ja 0,9 km Suursoo hooldatavat sihtkaitsevööndit. Looduslikus sihtkaitsevööndis on uue tee ehitamine üldjuhul keelatud, nii et see variant on tõenäoliselt välistatud.'],
+B:['ok','Kogu trass jääb piiranguvööndisse. Kõige lihtsam menetleda: üks tee, üks maaomanik (riik), üks Transpordiameti kasutusõiguse leping. Uut teed tuleb ehitada 10,5 km.'],
+C:['ok','Sihtkaitsevööndit puudutab ainult u 50 m serv. Kasutab Võsu taga riigiteega paralleelseid metsateid ning Lahe–Lobi ja Natturi külateid. Uut teeäärset teed on vaja 7,3 km, trass on 1,6 km pikem kui B.']};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const km=m=>(m/1000).toFixed(1).replace('.',',');
+const css=getComputedStyle(document.documentElement);
+const map=L.map('map',{preferCanvas:true,zoomSnap:.25,attributionControl:true}).fitBounds([[59.566,25.90],[59.628,26.108]]);
+map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMapi kaastöötajad · Keskkonnaregister · Maa- ja Ruumiamet');
+map.createPane('hist').style.zIndex=420;map.createPane('top').style.zIndex=610;const TOP=L.canvas({pane:'top'});
+document.getElementById('leg').innerHTML=Object.entries(CAT).filter(([k])=>k!=='uus').map(([k,[c,t]])=>`<li><i class="sw" style="background:${c}"></i>${t}</li>`).join('')+
+`<li><i class="sw" style="border:2px dashed #7a4a1d"></i>Vana tee 1923–35 kaardi järgi (Lahe–Natturi)</li><li><i class="sw" style="background:#7a4a1d"></i>Vana teejoon, mis erineb praegusest</li><li><i class="sw" style="background:#c0392b;opacity:.35"></i>Looduslik sihtkaitsevöönd</li><li><i class="sw" style="background:#e67e22;opacity:.3"></i>Hooldatav sihtkaitsevöönd</li><li><i class="sw" style="border:2px dashed #13242e"></i>Võimalik puuduv lüli</li>`;
+let routeLayer;
+(window.DATA?Promise.resolve(window.DATA):fetch('data.json').then(r=>r.json())).then(D=>{
+ const land=css.getPropertyValue('--land').trim()||'#fbfbf2';
+ const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+ L.polygon(D.land,{stroke:false,fillColor:dark?'#16262d':'#fbfbf2',fillOpacity:1,interactive:false}).addTo(map);
+ (D.zones||[]).filter(z=>z.kind!=='pv').forEach(z=>{const c=z.kind==='skv_looduslik'?'#c0392b':'#e67e22';
+  L.polygon(z.polys,{color:c,weight:1,opacity:.6,fillColor:c,fillOpacity:z.kind==='skv_looduslik'?.22:.18}).bindTooltip(esc(z.name.replace('Lahemaa RP, ',''))+(z.kind==='skv_looduslik'?' · looduslik sihtkaitsevöönd':' · hooldatav sihtkaitsevöönd'),{sticky:true}).addTo(map)});
+ L.polygon(D.base.water||[],{stroke:false,fillColor:dark?'#0d1c24':'#bfe3ee',fillOpacity:1,interactive:false}).addTo(map);
+ const st={river:{color:'#7fbcd2',weight:1},path:{color:dark?'#8a6a4f':'#a8551b',weight:1,dashArray:'2 3',opacity:.7},track:{color:dark?'#8a6a4f':'#a8551b',weight:1.4,dashArray:'6 3',opacity:.75},street:{color:dark?'#5f7178':'#9aa3a6',weight:2},road:{color:dark?'#7d8f96':'#6b7579',weight:3.5},coast:{color:'#5aa7c2',weight:1.5},rmk_bike:{color:'#1a9a50',weight:2,dashArray:'6 4'},cycle:{color:'#1a9a50',weight:5}};
+ for(const k of ['river','coast','path','track','street','road','rmk_bike','cycle'])if(D.base[k])L.polyline(D.base[k],{...st[k],interactive:k==='cycle',...(k==='cycle'||k==='rmk_bike'?{renderer:TOP}:{})}).addTo(map).bindTooltip(k==='cycle'?'Olemasolev rattatee (Käsmu–Võsu)':'',{sticky:true});
+ const big=new Set(['Võsu','Käsmu','Vergi']);
+ D.places.forEach(([n,a,b])=>L.tooltip({permanent:true,direction:'center',className:'lbl'}).setLatLng([a,b]).setContent(`<span style="font-size:${big.has(n)?15:12}px">${esc(n)}</span>`).addTo(map));
+ const gl=L.layerGroup().addTo(map);
+ D.gaps.sort((a,b)=>a.L-b.L);
+ D.gaps.forEach((g,i)=>{L.polyline([g.a,g.b],{color:dark?'#e6eef0':'#13242e',weight:3,dashArray:'5 5',renderer:TOP}).bindTooltip(`Puuduv lüli ${g.L} m · hoiab ära ${km(g.saved)} km ringi`+(g.skv.length?' · sihtkaitsevööndis':'')).addTo(gl)});
+ document.getElementById('gaps').innerHTML=D.gaps.map((g,i)=>`<li><button data-i="${i}"><b>${g.L} m</b><span>hoiab ära ${km(g.saved)} km ringi${g.river?', ületab oja':''}${g.skv.length?' · <span style="color:#c0392b">sihtkaitsevööndis</span>':''}</span></button></li>`).join('');
+ document.getElementById('gaps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const g=D.gaps[+b.dataset.i];map.fitBounds([g.a,g.b],{maxZoom:16,padding:[80,80]})});
+ L.circleMarker([59.5997,26.1009],{renderer:TOP,radius:7,color:'#13242e',weight:2,fillColor:'#fff',fillOpacity:1}).bindTooltip('Vergi sadam').addTo(map);
+
+ // vana tee
+ const O=D.oldroad;
+ L.polyline(O.line,{color:'#fff',weight:7,opacity:.8,renderer:TOP}).addTo(map);
+ L.polyline(O.line,{color:'#7a4a1d',weight:4,dashArray:'9 6',renderer:TOP}).bindTooltip('Vana tee Lahe–Natturi (Eesti topokaart 1923–35)',{sticky:true}).addTo(map);
+ O.segs.forEach(sg=>L.polyline(sg.pts,{color:'#7a4a1d',weight:7,renderer:TOP}).bindTooltip(`Vana teejoon ${sg.len} m, praegusest teest kuni ${sg.maxdev} m eemal`,{sticky:true}).addTo(map));
+ const oldLen=O.segs.reduce((a,b)=>a+b.len,0);
+ document.getElementById('oldnote').innerHTML=`<b>Vana tee Lahe–Natturi.</b> 1923.–35. a topokaardil kulgeb tee Lahest Nuudi ja Koolimäekõrtsi kaudu Koolile ning sealt Sümu kaudu Natturisse. Kool–Natturi lõigul ühtib see praeguse Natturi külateega. Lahe ja Kooli vahel jääb vana joon umbes ${km(oldLen)} km ulatuses praegusest riigiteest ${Math.min(...O.segs.map(s=>s.maxdev))}–${Math.max(...O.segs.map(s=>s.maxdev))} m sisemaa poole. Kui vana teetamm on alles, võiks rattatee sinna minna riigitee kõrvalt eemale. Vanade kaartide täpsus on ±30–50 m, seega kontrolli kohapeal ja LiDAR-reljeefilt. <button id="zold" class="lnk">Näita kaardil</button>`;
+ document.getElementById('zold').addEventListener('click',()=>{document.getElementById('hsel').value='rel';setHist();map.fitBounds(L.polyline(O.line).getBounds(),{padding:[30,30]})});
+ // ajaloolised kihid
+ const HF={ew25:['h_ew25_k.jpg','h_ew25_d.jpg'],kk:['h_kk1940_k.jpg'],yhe:['h_yhe_k.jpg','h_yhe_d.jpg'],nl:['h_nl25_k.jpg'],rel:['h_rel_k.jpg','h_rel_d.jpg'],of:['h_of_d.jpg']};
+ let hl=[];const sel=document.getElementById('hsel'),op=document.getElementById('hop');
+ function setHist(){hl.forEach(l=>l.remove());hl=(HF[sel.value]||[]).map(f=>L.imageOverlay((window.IMG&&IMG[f])||f,D.hist[f],{pane:'hist',opacity:+op.value}).addTo(map))}
+ sel.addEventListener('change',setHist);op.addEventListener('input',()=>hl.forEach(l=>l.setOpacity(+op.value)));setHist();
+ function show(k){
+  const R=D.routes[k];if(routeLayer)routeLayer.remove();routeLayer=L.layerGroup().addTo(map);
+  R.segs.forEach(s=>{L.polyline(s.g,{color:'#fff',weight:10,opacity:.9,renderer:TOP}).addTo(routeLayer);L.polyline(s.g,{color:CAT[s.c][0],weight:6,renderer:TOP}).bindTooltip(CAT[s.c][1],{sticky:true}).addTo(routeLayer)});
+  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',b.dataset.r===k);
+  const ord=['olemas','vaikne','metsatee_hea','rada','riigitee'];const tot=R.total;
+  const rows=ord.filter(c=>R.km[c]>30);
+  document.getElementById('sum').innerHTML=`<div class="big">${km(tot)} <small>km Võsust Vergi sadamani</small></div>
+  <div class="bar">${rows.map(c=>`<i style="width:${R.km[c]/tot*100}%;background:${CAT[c][0]}"></i>`).join('')}</div>
+  <ul class="rows">${rows.map(c=>`<li><i class="sw" style="background:${CAT[c][0]}"></i><span>${CAT[c][1]}</span><span>${km(R.km[c])} km</span></li>`).join('')}</ul>
+  <div class="note ${DESC[k][0]}">${DESC[k][1]}</div>`;
+  try{history.replaceState(null,'','#trass-'+k.toLowerCase())}catch(e){}
+ }
+ document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.r)});
+ const h=(location.hash.match(/trass-([abc])/)||[])[1];show(h?h.toUpperCase():'C');
+});
+}
+</script>
+</body>
+</html>
