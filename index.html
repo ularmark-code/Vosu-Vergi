@@ -74,14 +74,15 @@ h2{font-size:18px;margin:16px 0 6px}
 <label for="hsel" style="font-size:14px;color:var(--mut)">Vali kaart, mille peal trasse näha</label>
 <select id="hsel" class="sel">
 <option value="">Praegune teedevõrk</option>
-<option value="ew25" selected>Eesti topokaart 1:25 000 (1923–1935)</option>
+<option value="ew25">Eesti topokaart 1:25 000 (1923–1935)</option>
 <option value="kk">Katastrikaart (1930–1944)</option>
 <option value="yhe">Üheverstane kaart (1894–1922)</option>
 <option value="nl">NL topokaart 1:25 000</option>
 <option value="rel">LiDAR reljeef (2020–2023)</option>
-<option value="of">Ortofoto 2024 (Lahe–Natturi)</option>
+<option value="of" selected>Ortofoto (uusim, Võsu–Vergi)</option>
 </select>
 <label for="hop" style="font-size:14px;color:var(--mut);display:flex;gap:10px;align-items:center;margin-top:6px">Läbipaistvus <input id="hop" type="range" min="0.2" max="1" step="0.05" value="0.85" style="flex:1;min-height:44px"></label>
+<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px"><input id="kat" type="checkbox" checked style="width:20px;height:20px"> Katastripiirid ja kinnistute nimed</label>
 <div class="note old" id="oldnote"></div>
 <h2>Legend</h2>
 <ul class="rows" id="leg"></ul>
@@ -102,7 +103,7 @@ h2{font-size:18px;margin:16px 0 6px}
 <ul>
 <li>Teed, metsateed ja rajad pärinevad OpenStreetMapist (seis 19.12.2026), kaitsevööndid Keskkonnaregistrist (EELIS). Ükski variant ei vaja uusi teelõike: olemasolevad teed moodustavad Võsust Vergini katkematu ahela.</li>
 <li>„Uus kergliiklustee riigitee ääres“ tähendab lõike, kus rattur peaks praegu sõitma riigiteel nr 17181 (Võsu–Vergi–Söeaugu). Sinna oleks vaja eraldi teed, millele on vaja Transpordiameti kasutusõigust. Külade sees võib piisata kiirusepiirangust ja jagatud liiklusest.</li>
-<li>Ajaloolised kaardid ja reljeefvarjutus on Maa- ja Ruumiameti ajalooliste kaartide teenusest. Lahe–Natturi vana tee joon on 1923.–35. a topokaardilt automaatselt jälgitud, seega on selle täpsus ±30–50 m.</li>
+<li>Ajaloolised kaardid, reljeefvarjutus, ortofoto ja katastripiirid on Maa- ja Ruumiameti kaarditeenustest (seis 19.12.2026). Katastripiirid on ülevaateks, mitte mõõdistuse alusena. Lahe–Natturi vana tee joon on 1923.–35. a topokaardilt automaatselt jälgitud, seega on selle täpsus ±30–50 m.</li>
 <li>Metsateede seisukord (grade 1–5) põhineb OSM-i märgetel, mis võivad olla vananenud. Kõik lõigud tuleb enne kohapeal üle vaadata.</li>
 <li>Kogu ala on Lahemaa rahvuspargis. Ka piiranguvööndis on ehitamiseks vaja Keskkonnaameti nõusolekut. Looduslikus sihtkaitsevööndis on uue tee rajamine üldjuhul keelatud.</li>
 </ul>
@@ -154,9 +155,10 @@ let routeLayer;
  document.getElementById('oldnote').innerHTML=`<b>Vana tee Lahe–Natturi.</b> 1923.–35. a topokaardil kulgeb tee Lahest Nuudi ja Koolimäekõrtsi kaudu Koolile ning sealt Sümu kaudu Natturisse. Kool–Natturi lõigul ühtib see praeguse Natturi külateega. Lahe ja Kooli vahel jääb vana joon umbes ${km(oldLen)} km ulatuses praegusest riigiteest ${Math.min(...O.segs.map(s=>s.maxdev))}–${Math.max(...O.segs.map(s=>s.maxdev))} m sisemaa poole. Kui vana teetamm on alles, võiks rattatee sinna minna riigitee kõrvalt eemale. Vanade kaartide täpsus on ±30–50 m, seega kontrolli kohapeal ja LiDAR-reljeefilt. <button id="zold" class="lnk">Näita kaardil</button>`;
  document.getElementById('zold').addEventListener('click',()=>{document.getElementById('hsel').value='rel';setHist();map.fitBounds(L.polyline(O.line).getBounds(),{padding:[30,30]})});
  // ajaloolised kihid
- const HF={ew25:['h_ew25_k.jpg','h_ew25_d.jpg'],kk:['h_kk1940_k.jpg'],yhe:['h_yhe_k.jpg','h_yhe_d.jpg'],nl:['h_nl25_k.jpg'],rel:['h_rel_k.jpg','h_rel_d.jpg'],of:['h_of_d.jpg']};
+ const HF={ew25:['h_ew25_k.jpg','h_ew25_d.jpg'],kk:['h_kk1940_k.jpg'],yhe:['h_yhe_k.jpg','h_yhe_d.jpg'],nl:['h_nl25_k.jpg'],rel:['h_rel_k.jpg','h_rel_d.jpg'],of:['h_of_k.jpg']};
  let hl=[];const sel=document.getElementById('hsel'),op=document.getElementById('hop');
  function setHist(){hl.forEach(l=>l.remove());hl=(HF[sel.value]||[]).map(f=>L.imageOverlay((window.IMG&&IMG[f])||f,D.hist[f],{pane:'hist',opacity:+op.value}).addTo(map))}
+ map.createPane('kat').style.zIndex=430;let kl=null;const kc=document.getElementById('kat');function setKat(){if(kl){kl.remove();kl=null}if(kc.checked)kl=L.imageOverlay(((window.IMG&&IMG['h_ky_k.png'])||'h_ky_k.png'),D.hist['h_ky_k.png'],{pane:'kat'}).addTo(map)}kc.addEventListener('change',setKat);setKat();
  sel.addEventListener('change',setHist);op.addEventListener('input',()=>hl.forEach(l=>l.setOpacity(+op.value)));setHist();
  function show(k){
   const R=D.routes[k];if(routeLayer)routeLayer.remove();routeLayer=L.layerGroup().addTo(map);
