@@ -11,7 +11,7 @@
 <style>
 :root{color-scheme:light dark;--sea:light-dark(#bfe3ee,#0d1c24);--land:light-dark(#fbfbf2,#16262d);--ink:light-dark(#13242e,#e6eef0);--mut:light-dark(#4c5d66,#9fb2b9);--line:light-dark(#d9ddd2,#2c3e45);--bg:light-dark(#fbfbf2,#0f1c22);--acc:#d6127e;--brown:#a8551b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-weight:800;line-height:1.05;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -58,6 +58,21 @@ h2{font-size:18px;margin:16px 0 6px}
 .leaflet-container{font-family:Overpass,sans-serif}
 .sel{width:100%;font:600 16px Overpass,sans-serif;min-height:44px;padding:6px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px}
 .sel:focus-visible{outline:3px solid var(--acc)}
+.btn{font:700 15px Overpass,sans-serif;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#7b2cbf;color:#fff;cursor:pointer}
+.btn:focus-visible,.lnk:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.small{font-size:14px;color:var(--mut);margin:4px 0 8px}
+.dtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:8px;border:2px solid #7b2cbf;border-radius:8px}
+.dform{display:grid;gap:8px;margin:10px 0;padding:10px;border:2px solid #7b2cbf;border-radius:8px}
+.dform label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.dform input,.dform select,.dform textarea{font:16px Overpass,sans-serif;padding:8px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filel{display:inline-flex;align-items:center}
+.pi{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pi .pn{all:unset;cursor:pointer;font-weight:700}
+.pi .pm{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.pi .pt{grid-column:1/-1;font-size:14px;white-space:pre-wrap}
+.pi .pd{font:600 13px Overpass,sans-serif;border:0;background:none;color:#c0392b;cursor:pointer;min-height:32px}
+.drawing{cursor:crosshair!important}
 .lnk{font:600 14px Overpass,sans-serif;min-height:36px;margin-top:8px;padding:4px 12px;border:1.5px solid #7a4a1d;border-radius:6px;background:transparent;color:inherit;cursor:pointer}
 .old{background:light-dark(#f3ece2,#2a2118);border-left:4px solid #7a4a1d}
 </style>
@@ -70,6 +85,20 @@ h2{font-size:18px;margin:16px 0 6px}
 <button id="tC" data-r="C">C · Segatrass</button>
 </div>
 <div id="sum"></div>
+<h2>Ettepanekud</h2>
+<p class="small" id="dHelp">Joonista kaardile oma ettepanek: uus rattatee, vana tee jälg või puuduv lüli. Klõpsa kaardil punkte, topeltklõps lõpetab.</p>
+<button id="dStart" class="btn">Joonista uus tee</button>
+<div id="dTools" class="dtools" hidden><b id="dLen">0 m</b><button id="dUndo" class="lnk">Võta punkt tagasi</button><button id="dDone" class="lnk">Valmis</button><button id="dCancel" class="lnk">Tühista</button></div>
+<form id="dForm" class="dform" hidden>
+<label>Nimi<input id="fName" required maxlength="80" placeholder="Nt Lahe–Kool vana teetamm"></label>
+<label>Liik<select id="fKind"><option value="rattatee">Uus rattatee</option><option value="vana">Vana tee jälg</option><option value="lyli">Puuduv lüli</option><option value="muu">Muu märkus</option></select></label>
+<label>Märkus<textarea id="fNote" rows="3" maxlength="1000" placeholder="Mida siin näed, miks see sobib"></textarea></label>
+<p class="small" id="fInfo"></p>
+<div class="row"><button class="btn" type="submit">Salvesta</button><button class="lnk" type="button" id="fCancel">Loobu</button></div>
+</form>
+<ul class="gl" id="plist"></ul>
+<p class="small" id="dMode"></p>
+<div class="row"><button class="lnk" id="dExport">Lae alla GeoJSON</button><label class="lnk filel">Lae üles GeoJSON<input type="file" id="dImport" accept=".geojson,.json,application/geo+json,application/json" hidden></label></div>
 <h2>Ajalooline taust</h2>
 <label for="hsel" style="font-size:14px;color:var(--mut)">Vali kaart, mille peal trasse näha</label>
 <select id="hsel" class="sel">
@@ -160,6 +189,68 @@ let routeLayer;
  function setHist(){hl.forEach(l=>l.remove());hl=(HF[sel.value]||[]).map(f=>L.imageOverlay((window.IMG&&IMG[f])||f,D.hist[f],{pane:'hist',opacity:+op.value}).addTo(map))}
  map.createPane('kat').style.zIndex=430;let kl=null;const kc=document.getElementById('kat');function setKat(){if(kl){kl.remove();kl=null}if(kc.checked)kl=L.imageOverlay(((window.IMG&&IMG['h_ky_k.png'])||'h_ky_k.png'),D.hist['h_ky_k.png'],{pane:'kat'}).addTo(map)}kc.addEventListener('change',setKat);setKat();
  sel.addEventListener('change',setHist);op.addEventListener('input',()=>hl.forEach(l=>l.setOpacity(+op.value)));setHist();
+
+ // ===== Ettepanekud (joonistamine) =====
+ const KIND={rattatee:['#7b2cbf','Uus rattatee'],vana:['#7a4a1d','Vana tee jälg'],lyli:['#13242e','Puuduv lüli'],muu:['#5d6d7e','Muu märkus']};
+ const $=id=>document.getElementById(id);
+ const hv=(a,b)=>{const R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;const x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+ const lenOf=p=>p.reduce((s,q,i)=>i?s+hv(p[i-1],q):0,0);
+ const pip=(pt,ring)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ya,xa]=ring[i],[yb,xb]=ring[j];if(((ya>pt[0])!==(yb>pt[0]))&&(pt[1]<(xb-xa)*(pt[0]-ya)/(yb-ya)+xa))c=!c}return c};
+ const SKV=(D.zones||[]).filter(z=>z.kind!=='pv');
+ function skvOf(p){const res={};for(let i=1;i<p.length;i++){const L=hv(p[i-1],p[i]),n=Math.max(1,Math.round(L/10));for(let k=0;k<n;k++){const t=(k+.5)/n,q=[p[i-1][0]+(p[i][0]-p[i-1][0])*t,p[i-1][1]+(p[i][1]-p[i-1][1])*t];for(const z of SKV)for(const poly of z.polys)if(pip(q,poly[0])&&!poly.slice(1).some(h=>pip(q,h))){const nm=z.name.replace('Lahemaa RP, ','')+(z.kind==='skv_looduslik'?' (looduslik)':' (hooldatav)');res[nm]=(res[nm]||0)+L/n}}}for(const k in res)res[k]=Math.round(res[k]);return res}
+ const skvTxt=o=>{const e=Object.entries(o||{});return e.length?'Läbib sihtkaitsevööndit: '+e.map(([n,m])=>n+' '+m+' m').join(', '):'Ei läbi sihtkaitsevööndit.'};
+ let items=[],mode='local',db=null,usr=null,canWrite=true,myId=null,names={};
+ const PL=L.layerGroup().addTo(map);
+ function drawItems(){PL.clearLayers();items.forEach(it=>{const c=(KIND[it.kind]||KIND.muu)[0];L.polyline(it.pts,{color:'#fff',weight:9,opacity:.9,renderer:TOP}).addTo(PL);L.polyline(it.pts,{color:c,weight:5,dashArray:it.kind==='lyli'?'6 6':null,renderer:TOP}).bindTooltip(esc(it.name)+' · '+Math.round(it.len)+' m',{sticky:true}).addTo(PL)})}
+ function renderList(){const ul=$('plist');ul.textContent='';if(!items.length){const li=document.createElement('li');li.className='small';li.textContent='Ettepanekuid veel pole.';ul.append(li)}
+  items.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))).forEach(it=>{const li=document.createElement('li');li.className='pi';
+   const b=document.createElement('button');b.className='pn';b.textContent=it.name;b.style.color=(KIND[it.kind]||KIND.muu)[0];b.onclick=()=>map.fitBounds(L.polyline(it.pts).getBounds(),{padding:[60,60],maxZoom:16});
+   li.append(b);
+   if(canWrite&&(mode==='local'||!it.by||it.by===myId||ownerFlag)){const d=document.createElement('button');d.className='pd';d.textContent='Kustuta';d.onclick=()=>{if(d.dataset.c){delItem(it)}else{d.dataset.c=1;d.textContent='Kinnita kustutamine';setTimeout(()=>{if(d.isConnected){delete d.dataset.c;d.textContent='Kustuta'}},4000)}};li.append(d)}else li.append(document.createElement('span'));
+   const m=document.createElement('span');m.className='pm';m.textContent=(KIND[it.kind]||KIND.muu)[1]+' · '+km(it.len)+' km'+(it.by&&names[it.by]?' · '+names[it.by]:'')+(it.at?' · '+new Date(it.at).toLocaleDateString('et-EE'):'')+' · '+skvTxt(it.skv);li.append(m);
+   if(it.note){const t=document.createElement('span');t.className='pt';t.textContent=it.note;li.append(t)}
+   ul.append(li)})}
+ function refresh(){drawItems();renderList()}
+ let ownerFlag=false;
+ // local store
+ const LK='kv_ettepanekud_v1';
+ const loadLocal=()=>{try{items=JSON.parse(localStorage.getItem(LK)||'[]')}catch(e){items=[]}refresh()};
+ const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(items))}catch(e){}};
+ async function addItem(it){if(mode==='db'){try{await db.collection('ettepanekud').doc().set(it)}catch(e){alertBox('Salvestamine ei õnnestunud: '+(e&&e.code||'viga')+'. Sul ei pruugi olla muutmisõigust.');if(e&&e.code==='invalid_argument'){canWrite=false;setUI()}}}else{it.id='l'+Date.now();items.push(it);saveLocal();refresh()}}
+ async function delItem(it){if(mode==='db'){try{await db.doc('ettepanekud/'+it.id).delete()}catch(e){alertBox('Kustutamine ei õnnestunud.')}}else{items=items.filter(x=>x!==it);saveLocal();refresh()}}
+ const alertBox=t=>{$('dMode').textContent=t};
+ function setUI(){$('dStart').hidden=!canWrite||drawing;$('dMode').textContent=mode==='db'?(canWrite?'Ettepanekud salvestuvad ühisesse andmebaasi ja kõik kaardi vaatajad näevad neid.':'Saad ettepanekuid vaadata. Joonistamiseks palu kaardi omanikult muutmisõigus (Contributor või Editor).'):'Ettepanekud salvestuvad ainult sinu brauserisse. Jagamiseks lae need alla GeoJSON-failina ja saada edasi.'}
+ // drawing
+ let drawing=false,pts=[],tmp=L.layerGroup().addTo(map),guide=null;
+ function redraw(){tmp.clearLayers();if(pts.length)L.polyline(pts,{color:'#7b2cbf',weight:5,renderer:TOP}).addTo(tmp);pts.forEach(q=>L.circleMarker(q,{radius:5,color:'#7b2cbf',weight:2,fillColor:'#fff',fillOpacity:1,renderer:TOP,interactive:false}).addTo(tmp));$('dLen').textContent=Math.round(lenOf(pts))+' m'}
+ function startDraw(){drawing=true;pts=[];redraw();$('dTools').hidden=false;$('dForm').hidden=true;map.doubleClickZoom.disable();map.getContainer().classList.add('drawing');setUI();$('dHelp').textContent='Klõpsa kaardil teekonna punktid. Topeltklõps või „Valmis“ lõpetab.'}
+ function stopDraw(){drawing=false;$('dTools').hidden=true;map.doubleClickZoom.enable();map.getContainer().classList.remove('drawing');if(guide){guide.remove();guide=null}setUI();$('dHelp').textContent='Joonista kaardile oma ettepanek: uus rattatee, vana tee jälg või puuduv lüli. Klõpsa kaardil punkte, topeltklõps lõpetab.'}
+ map.on('click',e=>{if(!drawing)return;pts.push([+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)]);redraw()});
+ map.on('mousemove',e=>{if(!drawing||!pts.length)return;const g=[pts[pts.length-1],[e.latlng.lat,e.latlng.lng]];if(guide)guide.setLatLngs(g);else guide=L.polyline(g,{color:'#7b2cbf',weight:2,dashArray:'4 4',renderer:TOP,interactive:false}).addTo(map)});
+ map.on('dblclick',e=>{if(drawing){if(pts.length>2&&hv(pts[pts.length-1],pts[pts.length-2])<1)pts.pop();finish()}});
+ function finish(){if(pts.length<2){alertBox('Joonista vähemalt kaks punkti.');return}const p=pts.slice();stopDraw();const L2=lenOf(p),sk=skvOf(p);$('fInfo').textContent='Pikkus '+Math.round(L2)+' m. '+skvTxt(sk);$('dForm').hidden=false;$('dStart').hidden=true;$('fName').value='';$('fNote').value='';$('fName').focus();$('dForm').dataset.p=JSON.stringify(p)}
+ $('dStart').onclick=startDraw;$('dUndo').onclick=()=>{pts.pop();redraw()};$('dDone').onclick=finish;$('dCancel').onclick=()=>{stopDraw();tmp.clearLayers()};
+ $('fCancel').onclick=()=>{$('dForm').hidden=true;tmp.clearLayers();setUI()};
+ $('dForm').addEventListener('submit',async e=>{e.preventDefault();const p=JSON.parse($('dForm').dataset.p||'[]');const it={name:$('fName').value.trim()||'Nimetu',kind:$('fKind').value,note:$('fNote').value.trim(),pts:p,len:Math.round(lenOf(p)),skv:skvOf(p),at:new Date().toISOString()};if(myId)it.by=myId;$('dForm').hidden=true;tmp.clearLayers();setUI();await addItem(it)});
+ // export / import
+ const toGeo=()=>JSON.stringify({type:'FeatureCollection',features:items.map(it=>({type:'Feature',properties:{nimi:it.name,liik:it.kind,markus:it.note,pikkus_m:it.len,sihtkaitsevoond:it.skv,aeg:it.at},geometry:{type:'LineString',coordinates:it.pts.map(([a,b])=>[b,a])}}))},null,1);
+ let dl=null;
+ $('dExport').onclick=async()=>{const data=toGeo(),fn='kasmu-vergi-ettepanekud.geojson';if(dl){try{await dl.save({filename:fn,data});return}catch(e){alertBox('Allalaadimine katkes.');return}}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/geo+json'}));a.download=fn;document.body.append(a);a.click();a.remove()}catch(e){alertBox('Allalaadimine ei ole siin võimalik.')}};
+ $('dImport').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const g=JSON.parse(await f.text());const fs=(g.features||[g]).filter(x=>x&&x.geometry&&x.geometry.type==='LineString');for(const x of fs){const p=x.geometry.coordinates.map(([a,b])=>[+b,+a]);const pr=x.properties||{};const it={name:String(pr.nimi||pr.name||'Imporditud'),kind:KIND[pr.liik]?pr.liik:'muu',note:String(pr.markus||pr.description||''),pts:p,len:Math.round(lenOf(p)),skv:skvOf(p),at:new Date().toISOString()};if(myId)it.by=myId;await addItem(it)}alertBox('Lisatud '+fs.length+' joont.')}catch(err){alertBox('Faili ei saanud lugeda: see peab olema GeoJSON joontega.')}e.target.value=''});
+ // storage init
+ setUI();
+ if(window.claude&&window.claude.use){
+  let settled=false;const tm=setTimeout(()=>{if(!settled){alertBox('Ühist andmebaasi ei õnnestunud veel kätte saada, ettepanekud salvestuvad praegu sinu brauserisse.');loadLocal()}},10000);
+  (async()=>{try{dl=await window.claude.use('downloads')}catch(e){}
+   usr=await window.claude.use('user').catch(()=>null);db=await window.claude.use('db').catch(()=>null);
+   if(!db){settled=true;clearTimeout(tm);loadLocal();setUI();return}
+   mode='db';try{myId=usr?await usr.id():null;ownerFlag=usr?!!(await usr.isOwner()):false;const cw=usr?await usr.can('data.write'):null;canWrite=cw!==false}catch(e){}
+   setUI();
+   db.collection('ettepanekud').onSnapshot(async snap=>{if(!snap.metadata.fromCache){settled=true;clearTimeout(tm)}items=snap.docs.map(d=>Object.assign({id:d.id},d.data())).filter(it=>Array.isArray(it.pts)&&it.pts.length>1);
+     const ids=[...new Set(items.map(i=>i.by).filter(Boolean))];if(usr&&ids.length){try{const ps=await usr.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'')}catch(e){}}refresh();setUI()},
+    err=>{settled=true;clearTimeout(tm);alertBox('Ühine andmebaas ei ole kättesaadav ('+(err&&err.code)+').')});
+  })();
+ }else loadLocal();
  function show(k){
   const R=D.routes[k];if(routeLayer)routeLayer.remove();routeLayer=L.layerGroup().addTo(map);
   R.segs.forEach(s=>{L.polyline(s.g,{color:'#fff',weight:10,opacity:.9,renderer:TOP}).addTo(routeLayer);L.polyline(s.g,{color:CAT[s.c][0],weight:6,renderer:TOP}).bindTooltip(CAT[s.c][1],{sticky:true}).addTo(routeLayer)});
